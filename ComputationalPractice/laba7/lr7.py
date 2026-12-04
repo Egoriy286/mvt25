@@ -99,7 +99,7 @@ for j in range(n + 1):
             # Внешняя граница = 6; плоскости через A = 1, 2, 3.
             patch_boundary = MeshFunction("size_t", omega_i, 2, 0)
             patch_boundary.rename("omega_boundary", "Граница подобласти")
-
+    
             DomainBoundary().mark(patch_boundary, 4)
             Side(0, ax).mark(patch_boundary, 1)
             Side(1, ay).mark(patch_boundary, 2)
@@ -136,12 +136,12 @@ for j in range(n + 1):
                         # 6. Маркируем грани отдельной ячейки.
                         boundaries = MeshFunction("size_t", cell_mesh, 2, 0)
                         boundaries.rename("boundary_id", "Метка границы ячейки")
-
+                        
                         DomainBoundary().mark(boundaries, 4)
                         Side(0, ax).mark(boundaries, 1)
                         Side(1, ay).mark(boundaries, 2)
                         Side(2, az).mark(boundaries, 3)
-
+                        
                         cell_file << cell_mesh
                         boundary_file << boundaries
                         patch_cells.append((cell_mesh, boundaries))

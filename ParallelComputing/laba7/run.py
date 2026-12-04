@@ -1,13 +1,15 @@
 import argparse
 from pathlib import Path
+from shutil import copytree
 from statistics import median
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+import pandas as pd
+import matplotlib.pyplot as plt
 
-
-def measure(command):
-    result = subprocess.run(command, check=True, text=True, stdout=subprocess.PIPE)
+def measure(command, cwd=None):
+    result = subprocess.run(command, cwd=cwd, check=True, text=True, stdout=subprocess.PIPE)
     for line in result.stdout.splitlines():
         if line.startswith('N='):
             return dict(field.split('=', 1) for field in line.split())
@@ -29,6 +31,7 @@ def main():
     with TemporaryDirectory(prefix='laba7-') as tmp:
         binary = Path(tmp) / 'laba7'
         solution = Path(tmp) / 'solution.csv'
+        export_dir = Path(tmp) / 'export'
         subprocess.run(['mpicc', '-std=c11', '-O3', '-Wall', '-Wextra', '-Wpedantic',
                         str(source_dir / 'laba7.c'), '-lm', '-o', str(binary)], check=True)
 
@@ -39,10 +42,23 @@ def main():
             mpi = ['mpirun', '-n', str(p)]
             fd = []
             fem = []
-            for _ in range(args.repeats):
-                fd.append(measure([*mpi, str(binary), str(args.cells), str(solution)]))
+            for k in range(1, args.repeats + 1):
+                command = [*mpi, str(binary), str(args.cells)]
+                if p == 1 and k == 1:
+                    export_dir.mkdir()
+                    fd.append(measure([*command, '--export'], cwd=export_dir))
+                    copytree(export_dir, source_dir / 'results', dirs_exist_ok=True)
+                    solution_path = export_dir / 'solution.csv'
+                else:
+                    fd.append(measure([*command, str(solution)]))
+                    solution_path = solution
+                data = pd.read_csv(solution_path)
+                plt.plot(data.x, data.u)
+                plt.grid(); plt.xlabel('x'); plt.ylabel('y')
+                plt.savefig(f"result_{k}.png", dpi=300, bbox_inches="tight")
+
                 fem.append(measure([*mpi, sys.executable, str(source_dir / 'solve.py'),
-                                    str(args.cells), str(solution)]))
+                                    str(args.cells), str(solution_path)]))
 
             fd_time = median(float(row['time_s']) for row in fd)
             fem_time = median(float(row['time_s']) for row in fem)
