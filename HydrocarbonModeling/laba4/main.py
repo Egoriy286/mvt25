@@ -21,9 +21,9 @@ class PressureBC(UE):
         values[0] = 1.0 - x[0]
 class SaturationBC(UE):
     def eval(self, values, x): 
-        if x[0]<DOLFIN_EPS: values[0] = 1.
+        values[0] = 1.0 if x[0] < DOLFIN_EPS else 0.0
         
-pbar=PressureBC(); sbar=SaturationBC(); dt=C(0.01)
+pbar=PressureBC(); sbar=SaturationBC(); dt=C(0.001)
 formula = " 1/max(exp(-pow(10*(x[1]-0.5-0.1*sin(10*x[0])), 2)), 0.01)"
 kinv=E(formula, degree=2); zero=C(0.); Kinv=as_matrix(((kinv, zero), (zero, kinv)))
 mu_rel=0.2
@@ -34,7 +34,7 @@ def F(s):
 n=FacetNormal(mesh)
 un=.5*(inr(u0,n)+sqrt(inr(u0,n)*inr(u0,n)))
 un_h=.5*(inr(u0,n)-sqrt(inr(u0,n)*inr(u0,n)))
-stab=inr(jump(r),un('+')*F(sm)('+')-un('-')*F(sm)(''))*dS+r*un_h*sbar*ds
+stab=inr(jump(r),un('+')*F(sm)('+')-un('-')*F(sm)('-'))*dS+r*un_h*sbar*ds
 
 F1=inr(v, linv(sm)*Kinv*u)*dx-div(v)*p*dx+inr(v,pbar*n)*ds
 F2=q*div(u)*dx
@@ -45,8 +45,8 @@ J=derivative(F,w,dw)
 problem=NonlinearVariationalProblem(F,w,J=J)
 solver=NonlinearVariationalSolver(problem)
 
-solver.parameters["newton_solver"]["linear_solver"] = " bicgstab "
-solver.parameters["newton_solver"]["preconditioner"] = " default "
+solver.parameters["newton_solver"]["linear_solver"] = "bicgstab"
+solver.parameters["newton_solver"]["preconditioner"] = "default"
 solver.parameters["newton_solver"]["absolute_tolerance"] = 1e-6
 solver.parameters["newton_solver"]["relative_tolerance"] = 1e-5
 solver.parameters["newton_solver"]["maximum_iterations"] = 10
@@ -62,5 +62,6 @@ for iter in range (max_time_iters +1) :
     w0.assign(w)
     solver.solve()
     u, p, s = w.split()
-    u_file << u
-    p_file << p
+    u_f << u
+    p_f << p
+    s_f << s
